@@ -71,6 +71,10 @@ export default function TimeInOutPanel({ todayRecord, startTime, onTimeIn, onTim
     ? { label: 'Holiday Work', dotColor: 'bg-purple-500', badgeCls: 'bg-purple-50 text-purple-600' }
     : !hasTimeIn
     ? { label: 'Not Checked In', dotColor: 'bg-gray-400', badgeCls: 'bg-gray-100 text-gray-500' }
+    : todayRecord?.status === 'rdot'
+    ? { label: 'RDOT', dotColor: 'bg-blue-400', badgeCls: 'bg-blue-50 text-blue-600' }
+    : todayRecord?.status === 'undertime'
+    ? { label: 'Undertime', dotColor: 'bg-orange-400', badgeCls: 'bg-orange-50 text-orange-600' }
     : todayRecord?.status === 'late'
     ? { label: 'Late', dotColor: 'bg-amber-400', badgeCls: 'bg-amber-50 text-amber-600' }
     : hasTimeOut

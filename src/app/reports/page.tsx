@@ -35,7 +35,7 @@ function ReportsPage() {
     return true
   })
   const absences = pastWorkingDays.filter((d) => !monthRecords.find((r) => r.date === d && r.timeIn)).length
-  const lateDays = monthRecords.filter((r) => r.status === 'late').length
+  const lateDays = monthRecords.filter((r) => r.status === 'late' || r.status === 'undertime').length
   const totalOTHours = monthRecords.reduce((sum, r) => sum + (r.otHours || 0), 0)
   const totalLateDeduction = monthRecords.reduce((sum, r) => sum + (r.lateDeduction || 0), 0)
   const [sh, sm] = settings.startTime.split(':').map(Number)

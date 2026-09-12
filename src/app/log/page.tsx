@@ -70,6 +70,8 @@ function LogPage() {
   const STATUS_STYLE: Record<string, string> = {
     'on-time':  'bg-emerald-50 text-emerald-600 border border-emerald-100',
     late:       'bg-amber-50 text-amber-600 border border-amber-100',
+    undertime:  'bg-orange-50 text-orange-600 border border-orange-100',
+    rdot:       'bg-blue-50 text-blue-600 border border-blue-100',
     absent:     'bg-red-50 text-red-500 border border-red-100',
     'rest-day': 'bg-gray-50 text-gray-400 border border-gray-200',
     holiday:    'bg-purple-50 text-purple-600 border border-purple-100',
@@ -77,6 +79,8 @@ function LogPage() {
   const STATUS_LABELS: Record<string, string> = {
     'on-time':  'On Time',
     late:       'Late',
+    undertime:  'Undertime',
+    rdot:       'RDOT',
     absent:     'Absent',
     'rest-day': 'Rest Day',
     holiday:    'Holiday',

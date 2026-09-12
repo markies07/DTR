@@ -57,6 +57,7 @@ function SettingsPage() {
   const [otThresholdMinutes, setOtThresholdMinutes] = useState('30')
   const [restDays, setRestDays] = useState<number[]>([])
   const [fixedRestDays, setFixedRestDays] = useState(true)
+  const [workDaysPerWeek, setWorkDaysPerWeek] = useState('5')
   const [cutoff1, setCutoff1] = useState('15')
   const [cutoff2, setCutoff2] = useState('0')
   const [payday1, setPayday1] = useState('25')
@@ -92,6 +93,7 @@ function SettingsPage() {
     setOtThresholdMinutes(settings.otThresholdMinutes.toString())
     setRestDays(settings.restDays)
     setFixedRestDays(settings.fixedRestDays ?? true)
+    setWorkDaysPerWeek((settings.workDaysPerWeek ?? 5).toString())
     setCutoff1(settings.payrollFirstCutoff?.toString() ?? '15')
     setCutoff2(settings.payrollSecondCutoff?.toString() ?? '0')
     setPayday1(settings.payrollFirstPayday?.toString() ?? '25')
@@ -138,8 +140,9 @@ function SettingsPage() {
       otMultiplier: parseFloat(otMultiplier) || 1.25,
       holidayMultiplier: parseFloat(holidayMultiplier) || 2,
       otThresholdMinutes: parseInt(otThresholdMinutes) || 30,
-      restDays: fixedRestDays ? restDays : [],
+      restDays,
       fixedRestDays,
+      workDaysPerWeek: parseInt(workDaysPerWeek) || 5,
       payrollFirstCutoff: parseInt(cutoff1) || 15,
       payrollSecondCutoff: parseInt(cutoff2) || 0,
       payrollFirstPayday: parseInt(payday1) || 25,
@@ -333,26 +336,44 @@ function SettingsPage() {
                               </div>
                               
                               {fixedRestDays ? (
-                                <div className="flex gap-2 flex-wrap">
-                                  {DAYS.map((d, i) => (
-                                    <button
-                                      type="button"
-                                      key={d}
-                                      onClick={() => toggleRestDay(i)}
-                                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                        restDays.includes(i)
-                                          ? 'bg-emerald-500 text-white'
-                                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                                      }`}
-                                    >
-                                      {d}
-                                    </button>
-                                  ))}
+                                <div className="space-y-2">
+                                  <div className="flex gap-2 flex-wrap">
+                                    {DAYS.map((d, i) => (
+                                      <button
+                                        type="button"
+                                        key={d}
+                                        onClick={() => toggleRestDay(i)}
+                                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                          restDays.includes(i)
+                                            ? 'bg-emerald-500 text-white'
+                                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                                        }`}
+                                      >
+                                        {d}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <p className="text-[10px] text-gray-400 leading-tight">
+                                    That's {7 - restDays.length} work day{7 - restDays.length === 1 ? '' : 's'} per week — any extra day worked beyond that is auto-paid as <strong>RDOT</strong> (rest day overtime).
+                                  </p>
                                 </div>
                               ) : (
-                                <p className="text-xs text-gray-400 bg-gray-50 p-3 rounded-xl border border-gray-100 leading-relaxed">
-                                  Your rest days are not fixed. You can mark any day as a <strong>Rest Day</strong> manually by clicking the day in your dashboard calendar.
-                                </p>
+                                <div className="space-y-3">
+                                  <p className="text-xs text-gray-400 bg-gray-50 p-3 rounded-xl border border-gray-100 leading-relaxed">
+                                    Your rest days are not fixed. You can mark any day as a <strong>Rest Day</strong> manually by clicking the day in your dashboard calendar.
+                                  </p>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="number" min={1} max={7}
+                                      value={workDaysPerWeek}
+                                      onChange={(e) => setWorkDaysPerWeek(e.target.value)}
+                                      className={`${inputCls} w-20`}
+                                    />
+                                    <p className="text-[11px] text-gray-400 leading-tight">
+                                      work days per week — any additional day worked beyond this is auto-paid as <strong>RDOT</strong> (rest day overtime)
+                                    </p>
+                                  </div>
+                                </div>
                               )}
                             </div>
                           </Field>

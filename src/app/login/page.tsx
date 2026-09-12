@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { useApp } from '@/context/AppContext'
-import { Clock, Eye, EyeOff, ArrowRight, CheckCircle } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, CheckCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 export default function LoginPage() {
@@ -92,7 +92,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 bg-emerald-500 rounded-xl flex items-center justify-center shadow-sm shadow-emerald-200">
-            <Clock className="w-5 h-5 text-white" />
+            <img src="/light-logo.svg" alt="ClockIn" className="w-5 h-5" />
           </div>
           <span className="font-extrabold text-gray-900 text-lg tracking-tight">ClockIn</span>
         </div>
@@ -100,7 +100,7 @@ export default function LoginPage() {
         {/* Hero text */}
         <div>
           <div className="w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center mb-6 border border-emerald-100">
-            <Clock className="w-7 h-7 text-emerald-600" />
+            <img src="/dark-logo.svg" alt="" className="w-7 h-7" />
           </div>
           <h2 className="text-3xl font-extrabold text-gray-900 leading-snug">
             Track your time.<br />
@@ -137,7 +137,7 @@ export default function LoginPage() {
           {/* Mobile logo */}
           <div className="flex items-center gap-2.5 mb-8 lg:hidden">
             <div className="w-9 h-9 bg-emerald-500 rounded-xl flex items-center justify-center">
-              <Clock className="w-5 h-5 text-white" />
+              <img src="/light-logo.svg" alt="ClockIn" className="w-5 h-5" />
             </div>
             <span className="font-extrabold text-gray-900 text-xl">ClockIn</span>
           </div>

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Info, Pencil, LogIn, LogOut, UserX, Trash2 }
 import { toast } from 'sonner'
 import { AttendanceRecord, UserSettings } from '@/types'
 import { formatTime, formatCurrency, isRestDay, isHoliday, formatDuration } from '@/lib/attendance'
+import { timeToMinutes } from '@/lib/salary'
 import {
   format, startOfMonth, endOfMonth, eachDayOfInterval,
   getDay, parseISO, isToday, isFuture
@@ -13,13 +14,13 @@ import {
 interface Props {
   records: AttendanceRecord[]
   settings: UserSettings
-  onSaveRecord: (date: string, timeIn: string | null, timeOut: string | null, notes: string, isRestDay?: boolean, offsetUsed?: number, isHolidayOverride?: boolean) => Promise<void>
+  onSaveRecord: (date: string, timeIn: string | null, timeOut: string | null, notes: string, isRestDay?: boolean, offsetUsed?: number, isHolidayOverride?: boolean, breakTaken?: boolean, holidayPayType?: 'double' | 'regular' | 'unpaid') => Promise<void>
   onDeleteRecord: (date: string) => Promise<void>
 }
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-type DayVariant = 'rest' | 'holiday' | 'future' | 'absent' | 'ot' | 'late' | 'present' | 'today-empty'
+type DayVariant = 'rest' | 'holiday' | 'future' | 'absent' | 'ot' | 'late' | 'undertime' | 'rdot' | 'present' | 'today-empty'
 
 function getDayVariant(date: Date, recordMap: Record<string, AttendanceRecord>, settings: UserSettings): DayVariant {
   const dateStr = format(date, 'yyyy-MM-dd')
@@ -32,6 +33,8 @@ function getDayVariant(date: Date, recordMap: Record<string, AttendanceRecord>, 
   if (isFuture(date) && !isToday(date)) return 'future'
   if (!record || !record.timeIn) return isToday(date) ? 'today-empty' : 'absent'
   if (record.isOT) return 'ot'
+  if (record.status === 'rdot') return 'rdot'
+  if (record.status === 'undertime') return 'undertime'
   if (record.status === 'late') return 'late'
   return 'present'
 }
@@ -44,12 +47,16 @@ const CELL_STYLES: Record<DayVariant, string> = {
   'today-empty': 'text-gray-800 bg-white ring-2 ring-emerald-500 ring-offset-1',
   ot:            'text-indigo-700 bg-indigo-50',
   late:          'text-amber-600 bg-amber-50/80',
+  undertime:     'text-orange-600 bg-orange-50/80',
+  rdot:          'text-blue-700 bg-blue-50',
   present:       'text-emerald-700 bg-emerald-50',
 }
 
 const LEGEND = [
   { label: 'On Time',  color: 'bg-emerald-500' },
   { label: 'Late',     color: 'bg-amber-400' },
+  { label: 'Undertime', color: 'bg-orange-500' },
+  { label: 'RDOT',     color: 'bg-blue-500' },
   { label: 'Overtime', color: 'bg-indigo-500' },
   { label: 'Absent',   color: 'bg-rose-500' },
   { label: 'Holiday',  color: 'bg-purple-400' },
@@ -67,6 +74,71 @@ interface EditState {
   offsetUsed: number
   existing: AttendanceRecord | null
   workedOnHoliday: boolean
+  breakTaken: boolean
+  holidayPayType: 'double' | 'regular' | 'unpaid'
+}
+
+/** Undertime = clocked-in span shorter than the full scheduled shift, so the 1hr break isn't assumed. */
+function isUndertimeSpan(timeIn: string, timeOut: string, settings: UserSettings): boolean {
+  if (!timeIn || !timeOut) return false
+  const rawMinutes = timeToMinutes(timeOut) - timeToMinutes(timeIn)
+  const regularMinutes = timeToMinutes(settings.endTime) - timeToMinutes(settings.startTime)
+  return rawMinutes > 0 && rawMinutes < regularMinutes
+}
+
+function BreakTakenToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all cursor-pointer ${
+        checked ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-white hover:border-gray-300'
+      }`}
+    >
+      <span className="text-left">
+        <span className={`block text-sm font-bold ${checked ? 'text-amber-700' : 'text-gray-500'}`}>
+          I took a 1-hour break
+        </span>
+        <span className="block text-[10px] text-gray-400 font-medium mt-0.5">
+          Undertime day — break isn&apos;t deducted unless you check this
+        </span>
+      </span>
+      <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${
+        checked ? 'border-amber-500 bg-amber-500' : 'border-gray-300'
+      }`}>
+        {checked && <span className="w-2 h-2 rounded-full bg-white block" />}
+      </span>
+    </button>
+  )
+}
+
+const HOLIDAY_PAY_OPTIONS: { value: 'double' | 'regular' | 'unpaid'; label: string; hint: string }[] = [
+  { value: 'double',  label: 'Double Pay',  hint: '2× if worked, 1× if not' },
+  { value: 'regular', label: 'Regular Pay', hint: '1× whether worked or not' },
+  { value: 'unpaid',  label: 'No Pay',      hint: '1× if worked, ₱0 if not' },
+]
+
+function HolidayPayTypeSelector({ value, onChange }: { value: 'double' | 'regular' | 'unpaid'; onChange: (v: 'double' | 'regular' | 'unpaid') => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Pay Type for This Holiday</p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {HOLIDAY_PAY_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`flex flex-col items-center py-2 px-1 rounded-xl border-2 transition-all cursor-pointer text-center ${
+              value === opt.value ? 'border-purple-400 bg-purple-50' : 'border-gray-200 bg-white hover:border-gray-300'
+            }`}
+          >
+            <p className={`text-[11px] font-extrabold ${value === opt.value ? 'text-purple-700' : 'text-gray-600'}`}>{opt.label}</p>
+            <p className={`text-[9px] mt-0.5 ${value === opt.value ? 'text-purple-400' : 'text-gray-400'}`}>{opt.hint}</p>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export default function AttendanceCalendar({ records, settings, onSaveRecord, onDeleteRecord }: Props) {
@@ -100,6 +172,8 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
         offsetUsed: 0,
         existing: null,
         workedOnHoliday: false,
+        breakTaken: false,
+        holidayPayType: 'double',
       })
     }
   }
@@ -119,6 +193,8 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
       offsetUsed: record.offsetUsed ?? 0,
       existing: record,
       workedOnHoliday: record.isHoliday && !!record.timeIn,
+      breakTaken: record.breakTaken ?? false,
+      holidayPayType: record.holidayPayType ?? 'double',
     })
   }
 
@@ -147,6 +223,8 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
       isRestDayVal,
       editState.offsetUsed,
       isHolidayVal ? true : (isRestDayVal ? false : undefined),
+      editState.breakTaken,
+      editState.holidayPayType,
     )
     setSaving(false)
     setEditState(null)
@@ -277,7 +355,14 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
                 <div className="bg-gray-50 rounded-xl p-4 space-y-2.5">
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-500">Hours Worked</span>
-                    <span className="font-bold text-gray-900">{viewRecord.hoursWorked.toFixed(1)}h</span>
+                    <span className="font-bold text-gray-900">
+                      {viewRecord.hoursWorked.toFixed(1)}h
+                      {viewRecord.timeIn && viewRecord.timeOut && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-gray-400">
+                          ({viewRecord.breakTaken ? '1h break deducted' : 'no break deducted'})
+                        </span>
+                      )}
+                    </span>
                   </div>
                   {viewRecord.lateDeduction > 0 && (
                     <div className="flex justify-between text-sm">
@@ -405,6 +490,12 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
                       className="w-full px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-red-400/30 cursor-pointer"
                     />
                   </div>
+                  {isUndertimeSpan(editState.timeIn, editState.timeOut, settings) && (
+                    <BreakTakenToggle
+                      checked={editState.breakTaken}
+                      onChange={(v) => setEditState(s => s && ({ ...s, breakTaken: v }))}
+                    />
+                  )}
                 </>
               )}
 
@@ -413,8 +504,12 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
                 <div className="space-y-3">
                   <div className="bg-purple-50 border border-purple-100 rounded-xl p-3 flex items-start gap-2">
                     <span className="text-base mt-0.5">🎉</span>
-                    <p className="text-xs text-purple-700 font-medium">Holiday — {settings.holidayMultiplier}× pay applies if you worked this day.</p>
+                    <p className="text-xs text-purple-700 font-medium">Holiday — not every holiday pays the same. Pick how this one should be paid below.</p>
                   </div>
+                  <HolidayPayTypeSelector
+                    value={editState.holidayPayType}
+                    onChange={(v) => setEditState(s => s && ({ ...s, holidayPayType: v }))}
+                  />
                   {/* Toggle: did you go to work? */}
                   <button
                     type="button"
@@ -459,6 +554,12 @@ export default function AttendanceCalendar({ records, settings, onSaveRecord, on
                           className="w-full px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-red-400/30 cursor-pointer"
                         />
                       </div>
+                      {isUndertimeSpan(editState.timeIn, editState.timeOut, settings) && (
+                        <BreakTakenToggle
+                          checked={editState.breakTaken}
+                          onChange={(v) => setEditState(s => s && ({ ...s, breakTaken: v }))}
+                        />
+                      )}
                     </>
                   )}
                 </div>

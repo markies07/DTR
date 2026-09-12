@@ -15,6 +15,8 @@ interface Props {
 const STATUS: Record<string, { label: string; cls: string }> = {
   'on-time':  { label: 'On Time',   cls: 'bg-emerald-50 text-emerald-600 border border-emerald-100' },
   late:       { label: 'Late',      cls: 'bg-amber-50 text-amber-600 border border-amber-100' },
+  undertime:  { label: 'Undertime', cls: 'bg-orange-50 text-orange-600 border border-orange-100' },
+  rdot:       { label: 'RDOT',      cls: 'bg-blue-50 text-blue-600 border border-blue-100' },
   absent:     { label: 'Absent',    cls: 'bg-red-50 text-red-500 border border-red-100' },
   'rest-day': { label: 'Rest Day',  cls: 'bg-gray-100 text-gray-500 border border-gray-200' },
   holiday:    { label: 'Holiday',   cls: 'bg-purple-50 text-purple-600 border border-purple-100' },
@@ -22,11 +24,29 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 
 const PAGE_SIZE = 3
 
+function getPageNumbers(current: number, total: number): (number | '...')[] {
+  const pages: (number | '...')[] = []
+  const add = (p: number | '...') => pages.push(p)
+  const siblings = 1
+
+  const start = Math.max(2, current - siblings)
+  const end = Math.min(total - 1, current + siblings)
+
+  add(1)
+  if (start > 2) add('...')
+  for (let p = start; p <= end; p++) add(p)
+  if (end < total - 1) add('...')
+  if (total > 1) add(total)
+
+  return pages
+}
+
 export default function RecentActivity({ records, settings }: Props) {
   const [page, setPage] = useState(1)
   const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date))
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
   const paged = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageNumbers = getPageNumbers(page, totalPages)
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -108,17 +128,23 @@ export default function RecentActivity({ records, settings }: Props) {
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPage(p)}
-                  className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    p === page ? 'bg-emerald-500 text-white' : 'border border-gray-200 text-gray-500 hover:bg-gray-50'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
+              {pageNumbers.map((p, i) =>
+                p === '...' ? (
+                  <span key={`ellipsis-${i}`} className="w-7 h-7 flex items-center justify-center text-xs text-gray-400">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setPage(p)}
+                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      p === page ? 'bg-emerald-500 text-white' : 'border border-gray-200 text-gray-500 hover:bg-gray-50'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}

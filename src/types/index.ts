@@ -13,6 +13,7 @@ export interface UserSettings {
   holidays: string[] // ["2026-12-25"]
   darkMode: boolean
   fixedRestDays: boolean      // true if rest days are same every week
+  workDaysPerWeek?: number    // used when fixedRestDays is false, for RDOT auto-detection (default 5)
   fixedWorkingHours: boolean   // true if working hours are same every day
   // Semi-monthly payroll (legacy / default)
   payrollFirstCutoff: number  // e.g. 15
@@ -67,7 +68,7 @@ export interface AttendanceRecord {
   date: string
   timeIn: string    // "08:05"
   timeOut: string | null
-  status: 'on-time' | 'late' | 'absent' | 'rest-day' | 'holiday'
+  status: 'on-time' | 'late' | 'undertime' | 'rdot' | 'absent' | 'rest-day' | 'holiday'
   isRestDay: boolean // manual rest day
   isOT: boolean
   isHoliday: boolean
@@ -77,6 +78,8 @@ export interface AttendanceRecord {
   offsetUsed: number // hours used as offset
   lateDeduction: number
   dailyEarnings: number
+  breakTaken?: boolean // manual override: did they take the 1hr break on an undertime day?
+  holidayPayType?: 'double' | 'regular' | 'unpaid' // per-holiday pay rule; defaults to 'double'
   notes: string
   createdAt?: string
   updatedAt?: string

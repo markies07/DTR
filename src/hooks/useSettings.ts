@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: Partial<UserSettings> = {
   holidays: [],
   darkMode: false,
   fixedRestDays: true,
+  workDaysPerWeek: 5,
   fixedWorkingHours: true,
   restDays: [0, 6], // Sunday, Saturday
   payrollFirstCutoff: 15,
